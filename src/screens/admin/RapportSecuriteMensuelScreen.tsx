@@ -1,74 +1,85 @@
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, View, Text, Pressable, ScrollView } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme';
+import { getAdminDashboardSummary, listAdminReports, type AdminDashboardSummary, type AdminReport } from '../../lib/api';
 
 type Props = { navigation: { goBack: () => void } };
 
-const METRICS = [
-  { label: 'Comptes bannis', value: '42', icon: 'block' as const, color: colors.error },
-  { label: 'Litiges résolus', value: '128', icon: 'gavel' as const, color: colors.primary },
-  { label: 'Fraudes détectées', value: '9', icon: 'bug-report' as const, color: colors.tertiary },
-  { label: 'Dossiers KYC validés', value: '312', icon: 'verified-user' as const, color: colors.secondary },
-];
-
-const INCIDENTS = [
-  { title: 'Vague de faux comptes recruteurs', severity: 'Élevée', status: 'Résolu' },
-  { title: 'Tentative de phishing via SMS', severity: 'Moyenne', status: 'En surveillance' },
-];
-
 export default function RapportSecuriteMensuelScreen({ navigation }: Props) {
+  const [summary, setSummary] = useState<AdminDashboardSummary | null>(null);
+  const [reports, setReports] = useState<AdminReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [data, pendingReports] = await Promise.all([getAdminDashboardSummary(), listAdminReports()]);
+      setSummary(data);
+      setReports(pendingReports);
+      setError('');
+    } catch (err) {
+      setError((err as Error).message || 'Impossible de charger les données de modération.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const metrics = summary ? [
+    { label: 'Signalements en attente', value: summary.pending_reports, icon: 'report-problem' as const, color: colors.error },
+    { label: 'Comptes suspendus', value: summary.active_bans, icon: 'block' as const, color: colors.primary },
+    { label: 'Dossiers KYC en attente', value: summary.pending_kyc, icon: 'verified-user' as const, color: colors.tertiary },
+  ] : [];
+
   return (
     <View className="flex-1 bg-background">
-      <View className="h-16 flex-row items-center gap-3 px-container-margin">
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
-          <MaterialIcons style={{ transform: [{ translateY: 4 }] }} name="arrow-back" size={24} color={colors.primary} />
+      <View className="h-16 flex-row items-center justify-between px-container-margin">
+        <View className="flex-row items-center gap-3">
+          <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
+            <MaterialIcons style={{ transform: [{ translateY: 4 }] }} name="arrow-back" size={24} color={colors.primary} />
+          </Pressable>
+          <Text className="font-sans-bold text-headline-md text-primary">Sécurité & modération</Text>
+        </View>
+        <Pressable onPress={() => void refresh()} hitSlop={8}>
+          <MaterialIcons name="refresh" size={22} color={colors.primary} />
         </Pressable>
-        <Text className="font-sans-bold text-headline-md text-primary">Rapport de Sécurité</Text>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 32 }}>
-        <View className="flex-row items-center justify-between rounded-xl bg-primary p-lg shadow-lg">
-          <View>
-            <Text className="font-sans text-label-md text-white/70">Période</Text>
-            <Text className="font-sans-bold text-title-lg text-white">Juin 2026</Text>
-          </View>
-          <Pressable className="flex-row items-center gap-1 rounded-xl bg-white px-md py-2">
-            <MaterialIcons name="summarize" size={16} color={colors.primary} />
-            <Text className="font-sans-semibold text-label-md text-primary">Exporter le rapport</Text>
-          </Pressable>
-        </View>
-
-        <View className="flex-row flex-wrap gap-2">
-          {METRICS.map((m) => (
-            <View key={m.label} className="min-w-[47%] flex-1 gap-2 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-md shadow-sm">
-              <MaterialIcons name={m.icon} size={20} color={m.color} />
-              <Text className="font-sans text-[11px] text-on-surface-variant">{m.label}</Text>
-              <Text className="font-sans-bold text-headline-md" style={{ color: m.color }}>{m.value}</Text>
+        <Text className="font-sans text-body-md text-on-surface-variant">
+          État actuel des signalements et contrôles. L’historique mensuel des incidents n’est pas suivi.
+        </Text>
+        {loading ? <ActivityIndicator color={colors.primary} /> : error ? (
+          <Text className="font-sans text-body-md text-error">{error}</Text>
+        ) : (
+          <>
+            <View className="flex-row flex-wrap gap-2">
+              {metrics.map((metric) => (
+                <View key={metric.label} className="min-w-[47%] flex-1 gap-2 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-md shadow-sm">
+                  <MaterialIcons name={metric.icon} size={20} color={metric.color} />
+                  <Text className="font-sans text-[11px] text-on-surface-variant">{metric.label}</Text>
+                  <Text className="font-sans-bold text-headline-md" style={{ color: metric.color }}>{metric.value}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
-
-        <View className="gap-md">
-          <Text className="font-sans-semibold text-title-lg text-on-surface">Incidents notables</Text>
-          <View className="gap-2">
-            {INCIDENTS.map((incident) => (
-              <View key={incident.title} className="gap-2 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-md shadow-sm">
-                <View className="flex-row items-center gap-2">
-                  <MaterialIcons name="crisis-alert" size={18} color={colors.error} />
-                  <Text className="flex-1 font-sans-semibold text-label-lg text-on-surface">{incident.title}</Text>
+            <View className="gap-md">
+              <Text className="font-sans-semibold text-title-lg text-on-surface">Signalements à examiner</Text>
+              {reports.length ? reports.map((report) => (
+                <View key={report.id} className="gap-1 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-md shadow-sm">
+                  <Text className="font-sans-semibold text-label-lg text-on-surface">
+                    {report.job_title || (report.reported_user_name ? `Compte : ${report.reported_user_name}` : `Signalement #${report.id}`)}
+                  </Text>
+                  {report.company_name ? <Text className="font-sans text-label-md text-primary">{report.company_name}</Text> : null}
+                  <Text className="font-sans text-body-md text-on-surface-variant">{report.reason}</Text>
+                  <Text className="font-sans text-label-md text-outline">{new Date(report.created_at).toLocaleDateString('fr-FR')}</Text>
                 </View>
-                <View className="flex-row gap-2">
-                  <View className="rounded-full bg-error/10 px-2 py-0.5">
-                    <Text className="text-[10px] font-sans-bold text-error">Sévérité : {incident.severity}</Text>
-                  </View>
-                  <View className="rounded-full bg-secondary/10 px-2 py-0.5">
-                    <Text className="text-[10px] font-sans-bold text-secondary">{incident.status}</Text>
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
+              )) : <Text className="font-sans text-body-md text-on-surface-variant">Aucun signalement en attente.</Text>}
+            </View>
+          </>
+        )}
       </ScrollView>
     </View>
   );

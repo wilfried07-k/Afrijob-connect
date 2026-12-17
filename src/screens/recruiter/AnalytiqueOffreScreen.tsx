@@ -1,18 +1,25 @@
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View, Text, Pressable, ScrollView } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme';
+import { listJobApplications, type JobApplicationCandidate } from '../../lib/api';
 
-type Props = { navigation: { goBack: () => void }; route?: { params?: { title?: string } } };
-
-const SOURCES = [
-  { label: 'Recherche organique', percent: 42, color: colors.primary },
-  { label: 'Recommandations IA', percent: 31, color: colors.secondary },
-  { label: 'Réseaux sociaux', percent: 18, color: colors.tertiary },
-  { label: 'Autre', percent: 9, color: colors.outline },
-];
+type Props = { navigation: { goBack: () => void }; route: { params: { jobOfferId: number; title?: string } } };
 
 export default function AnalytiqueOffreScreen({ navigation, route }: Props) {
-  const title = route?.params?.title ?? 'Développeur Fullstack Senior';
+  const { jobOfferId, title = 'Statistiques de l’offre' } = route.params;
+  const [applications, setApplications] = useState<JobApplicationCandidate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    listJobApplications(jobOfferId)
+      .then((items) => { if (active) setApplications(items); })
+      .catch((err: unknown) => { if (active) setError((err as Error).message || 'Impossible de charger les candidatures.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [jobOfferId]);
 
   return (
     <View className="flex-1 bg-background">
@@ -24,44 +31,26 @@ export default function AnalytiqueOffreScreen({ navigation, route }: Props) {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 32 }}>
-        <View className="flex-row gap-2">
-          {[
-            { label: 'Vues', value: '1 240', icon: 'visibility' as const },
-            { label: 'Candidatures', value: '84', icon: 'description' as const },
-            { label: 'Taux de conv.', value: '6.8%', icon: 'trending-up' as const },
-          ].map((s) => (
-            <View key={s.label} className="flex-1 gap-1 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-md shadow-sm">
-              <MaterialIcons name={s.icon} size={18} color={colors.primary} />
-              <Text className="font-sans text-[10px] text-on-surface-variant">{s.label}</Text>
-              <Text className="font-sans-bold text-title-lg text-on-surface">{s.value}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View className="gap-md rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-lg shadow-sm">
-          <Text className="font-sans-semibold text-title-lg text-on-surface">Provenance des candidatures</Text>
-          <View className="gap-md">
-            {SOURCES.map((s) => (
-              <View key={s.label} className="gap-1">
-                <View className="flex-row items-center justify-between">
-                  <Text className="font-sans text-label-lg text-on-surface-variant">{s.label}</Text>
-                  <Text className="font-sans-semibold text-label-md text-on-surface">{s.percent}%</Text>
-                </View>
-                <View className="h-2 w-full overflow-hidden rounded-full bg-surface-variant">
-                  <View className="h-full rounded-full" style={{ width: `${s.percent}%`, backgroundColor: s.color }} />
-                </View>
-              </View>
-            ))}
+        {loading ? <ActivityIndicator color={colors.primary} /> : error ? (
+          <Text className="font-sans text-body-md text-error">{error}</Text>
+        ) : (
+          <View className="gap-1 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-lg shadow-sm">
+            <MaterialIcons name="description" size={20} color={colors.primary} />
+            <Text className="font-sans text-label-md text-on-surface-variant">Candidatures reçues</Text>
+            <Text className="font-sans-bold text-headline-md text-on-surface">{applications.length}</Text>
           </View>
-        </View>
+        )}
 
-        <View className="flex-row items-start gap-md rounded-xl border border-primary/10 bg-primary-container/5 p-md">
-          <MaterialIcons name="lightbulb" size={20} color={colors.primary} />
-          <Text className="flex-1 font-sans text-body-md text-on-surface-variant">
-            Cette offre performe 22% mieux que la moyenne de votre secteur. Envisagez de la sponsoriser
-            pour toucher davantage de profils qualifiés.
-          </Text>
-        </View>
+        {!loading && !error ? <View className="gap-md">
+          <Text className="font-sans-semibold text-title-lg text-on-surface">Candidatures</Text>
+          {applications.length ? applications.map((application) => (
+            <View key={application.application_id} className="gap-1 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-md">
+              <Text className="font-sans-semibold text-label-lg text-on-surface">{application.full_name || 'Candidat'}</Text>
+              <Text className="font-sans text-label-md text-on-surface-variant">{application.status}</Text>
+            </View>
+          )) : <Text className="font-sans text-body-md text-on-surface-variant">Aucune candidature pour cette offre.</Text>}
+        </View> : null}
+        <Text className="font-sans text-label-md text-on-surface-variant">Les vues, conversions et sources de trafic ne sont pas suivies par la plateforme.</Text>
       </ScrollView>
     </View>
   );

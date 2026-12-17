@@ -11,6 +11,10 @@ import { listCompanyInterviews, updateInterviewStatus, type InterviewSummary } f
 
 type Props = NativeStackScreenProps<RecruiterStackParamList, 'GestionEntretiensVideo'>;
 type Filter = 'upcoming' | 'done' | 'cancelled';
+type InterviewNavigationAction =
+  | { screen: 'DetailsCandidat'; params: RecruiterStackParamList['DetailsCandidat'] }
+  | { screen: 'NotesEntretien'; params: RecruiterStackParamList['NotesEntretien'] }
+  | { screen: 'ValidationRapportRH'; params: RecruiterStackParamList['ValidationRapportRH'] };
 const FILTERS: { label: string; value: Filter }[] = [
   { label: 'À venir', value: 'upcoming' },
   { label: 'Terminés', value: 'done' },
@@ -30,7 +34,7 @@ function InterviewCard({
   onUpdateStatus,
 }: {
   item: InterviewSummary;
-  onNavigate: (screen: keyof RecruiterStackParamList, params?: object) => void;
+  onNavigate: (action: InterviewNavigationAction) => void;
   onUpdateStatus: (item: InterviewSummary, status: string) => void;
 }) {
   const isUpcoming = statusGroup(item.status) === 'upcoming';
@@ -55,11 +59,14 @@ function InterviewCard({
       <Pressable
         onPress={() =>
           item.candidate_id &&
-          onNavigate('DetailsCandidat', {
-            applicationId: item.application_id,
-            candidateId: item.candidate_id,
-            name: item.candidate_name,
-            role: item.job_title,
+          onNavigate({
+            screen: 'DetailsCandidat',
+            params: {
+              applicationId: item.application_id,
+              candidateId: item.candidate_id,
+              name: item.candidate_name,
+              role: item.job_title,
+            },
           })
         }
         className="flex-row items-center gap-md"
@@ -111,10 +118,13 @@ function InterviewCard({
       {item.report_status ? (
         <Pressable
           onPress={() =>
-            onNavigate('ValidationRapportRH', {
-              interviewId: item.interview_id,
-              candidateName: item.candidate_name,
-              role: item.job_title,
+            onNavigate({
+              screen: 'ValidationRapportRH',
+              params: {
+                interviewId: item.interview_id,
+                candidateName: item.candidate_name,
+                role: item.job_title,
+              },
             })
           }
           className="h-10 items-center justify-center rounded-lg border border-secondary"
@@ -130,10 +140,13 @@ function InterviewCard({
         <View className="flex-row gap-2">
           <Pressable
             onPress={() =>
-              onNavigate('NotesEntretien', {
-                interviewId: item.interview_id,
-                candidateName: item.candidate_name,
-                role: item.job_title,
+              onNavigate({
+                screen: 'NotesEntretien',
+                params: {
+                  interviewId: item.interview_id,
+                  candidateName: item.candidate_name,
+                  role: item.job_title,
+                },
               })
             }
             className="h-10 flex-1 items-center justify-center rounded-lg border border-primary"
@@ -227,7 +240,19 @@ export default function GestionEntretiensVideoScreen({ navigation }: Props) {
         renderItem={({ item }) => (
           <InterviewCard
             item={item}
-            onNavigate={(screen, params) => navigation.navigate(screen as never, params as never)}
+            onNavigate={(action) => {
+              switch (action.screen) {
+                case 'DetailsCandidat':
+                  navigation.navigate('DetailsCandidat', action.params);
+                  break;
+                case 'NotesEntretien':
+                  navigation.navigate('NotesEntretien', action.params);
+                  break;
+                case 'ValidationRapportRH':
+                  navigation.navigate('ValidationRapportRH', action.params);
+                  break;
+              }
+            }}
             onUpdateStatus={updateStatus}
           />
         )}

@@ -39,6 +39,7 @@ import RedactionAssisteeIAScreen from '../screens/shared/RedactionAssisteeIAScre
 import CentrePreferencesScreen from '../screens/shared/CentrePreferencesScreen';
 import MesRecompensesParrainageScreen from '../screens/candidate/MesRecompensesParrainageScreen';
 import ReleveCarriereScreen from '../screens/candidate/ReleveCarriereScreen';
+import FilActualiteScreen from '../screens/shared/FilActualiteScreen';
 
 const Stack = createNativeStackNavigator<CandidateStackParamList>();
 
@@ -50,6 +51,7 @@ export default function CandidateStackNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="CandidateTabs" component={CandidateTabNavigator} />
+      <Stack.Screen name="FilActualite" component={FilActualiteScreen} />
       <Stack.Screen name="DetailOffre" component={DetailOffreScreen} />
       <Stack.Screen name="CandidatureRapide" component={CandidatureRapideScreen} />
       <Stack.Screen name="CandidatureEnvoyee" component={CandidatureEnvoyeeScreen} />

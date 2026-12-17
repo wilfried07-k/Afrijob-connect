@@ -9,7 +9,7 @@ import TextField from '../../components/ui/TextField';
 import { colors } from '../../theme';
 import { login, loginWithGoogle, TokenResponse } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { GoogleSignin, statusCodes } from '../../lib/googleAuth';
+import { GoogleSignin, signInWithAccountPicker, statusCodes } from '../../lib/googleAuth';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Connexion'>;
 
@@ -62,7 +62,7 @@ export default function ConnexionScreen({ navigation }: Props) {
     setLoading(true);
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const result = await GoogleSignin.signIn();
+      const result = await signInWithAccountPicker();
       if (result.type === 'cancelled') {
         return;
       }

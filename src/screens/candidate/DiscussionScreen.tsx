@@ -2,7 +2,7 @@
 import { ActivityIndicator, Alert, View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme';
-import { getConversationMessages, sendMessage, type MessageItem } from '../../lib/api';
+import { getConversationMessages, markConversationRead, sendMessage, type MessageItem } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 
 type Props = { navigation: { goBack: () => void }; route?: { params?: { company?: string; conversationId?: number } } };
@@ -24,6 +24,11 @@ export default function DiscussionScreen({ navigation, route }: Props) {
       try {
         const list = await getConversationMessages(conversationId);
         if (active) setMessages(list);
+        try {
+          await markConversationRead(conversationId);
+        } catch (error) {
+          if (active) Alert.alert('Messages non marqués comme lus', (error as Error).message || 'Réessayez plus tard.');
+        }
       } catch (error) { if (active) setLoadError((error as Error).message || 'Impossible de charger les messages.'); }
       finally { if (active) setLoading(false); }
     };

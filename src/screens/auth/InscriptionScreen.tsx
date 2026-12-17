@@ -9,7 +9,7 @@ import TextField from '../../components/ui/TextField';
 import { colors } from '../../theme';
 import { register, loginWithGoogle, AccountType } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { GoogleSignin, statusCodes } from '../../lib/googleAuth';
+import { GoogleSignin, signInWithAccountPicker, statusCodes } from '../../lib/googleAuth';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Inscription'>;
 
@@ -48,7 +48,7 @@ export default function InscriptionScreen({ navigation }: Props) {
     setLoading(true);
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const result = await GoogleSignin.signIn();
+      const result = await signInWithAccountPicker();
       if (result.type === 'cancelled') return;
 
       const idToken = result.data.idToken;

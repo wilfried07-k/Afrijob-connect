@@ -31,6 +31,7 @@ export default function GestionDesOffresScreen() {
   const [filter, setFilter] = useState<Status | 'Tout'>('Tout');
   const [jobs, setJobs] = useState<JobOffer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const filteredJobs = filter === 'Tout' ? jobs : jobs.filter((job) => job.status === filter);
 
@@ -42,16 +43,18 @@ export default function GestionDesOffresScreen() {
   const fetchJobs = async () => {
     if (!companyId) {
       setJobs([]);
+      setLoadError('Profil entreprise introuvable.');
       setLoading(false);
       return;
     }
 
     try {
       setLoading(true);
+      setLoadError('');
       const result = await listCompanyJobs(companyId);
       setJobs(result);
     } catch (error) {
-      console.error('Erreur chargement offres', error);
+      setLoadError((error as Error).message || 'Impossible de charger les offres.');
     } finally {
       setLoading(false);
     }
@@ -111,14 +114,14 @@ export default function GestionDesOffresScreen() {
             </View>
           ) : (
             <View className="items-center justify-center py-20">
-              <Text className="font-sans text-label-lg text-on-surface-variant">Aucune offre trouvée.</Text>
+              <Text className={`font-sans text-label-lg ${loadError ? 'text-error' : 'text-on-surface-variant'}`}>{loadError || 'Aucune offre trouvée.'}</Text>
             </View>
           )
         }
         renderItem={({ item }) => (
           <View className="rounded-lg border border-outline-variant bg-surface-container-lowest p-md">
             <Pressable
-              onPress={() => navigation.navigate('AnalytiqueOffre', { title: item.title })}
+              onPress={() => navigation.navigate('AnalytiqueOffre', { jobOfferId: item.id, title: item.title })}
               className="flex-row items-center gap-md"
             >
               <View className="h-14 w-14 items-center justify-center rounded-lg bg-surface-container-highest">
@@ -146,13 +149,6 @@ export default function GestionDesOffresScreen() {
                   Publié
                 </Text>
               </View>
-            </Pressable>
-            <Pressable
-              onPress={() => navigation.navigate('SponsoringOffres')}
-              className="mt-md flex-row items-center justify-center gap-1 rounded-lg border border-primary/30 py-2"
-            >
-              <MaterialIcons name="rocket-launch" size={14} color={colors.primary} />
-              <Text className="font-sans-semibold text-label-md text-primary">Sponsoriser cette offre</Text>
             </Pressable>
           </View>
         )}

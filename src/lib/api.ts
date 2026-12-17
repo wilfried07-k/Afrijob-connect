@@ -268,6 +268,43 @@ export interface BillingPayment {
   status: string;
   created_at: string;
   reviewed_at?: string;
+  subtotal_xaf?: number;
+  discount_xaf?: number;
+  promo_code?: string;
+}
+
+export interface BillingPromoCode {
+  id: number;
+  code: string;
+  discount_type: 'percentage' | 'fixed';
+  discount_value: number;
+  active: boolean;
+  expires_at?: string;
+  max_uses?: number;
+  created_by_user_id: number;
+  created_at: string;
+  used_count: number;
+  reserved_count: number;
+}
+
+export interface BillingRefundRequest {
+  id: number;
+  payment_id: number;
+  requester_user_id: number;
+  reason: string;
+  status: string;
+  created_at: string;
+  processed_at?: string;
+  reviewed_by_user_id?: number;
+  payout_reference?: string;
+  reviewer_note?: string;
+}
+
+export interface AdminBillingRefund extends BillingRefundRequest {
+  requester_name?: string;
+  company_id: number;
+  company_name?: string;
+  amount_xaf: number;
 }
 
 export interface BillingSubscription {
@@ -282,16 +319,28 @@ export interface BillingSubscription {
 export async function getMyBillingSubscription(): Promise<BillingSubscription | null> {
   return request<BillingSubscription | null>('/billing/subscription/me', 'GET');
 }
-export async function createBillingPayment(payment_method: 'MTN Mobile Money' | 'Orange Money'): Promise<BillingPayment> {
-  return request<BillingPayment>('/billing/payments', 'POST', { plan: 'Premium', payment_method });
+export async function createBillingPayment(payment_method: 'MTN Mobile Money' | 'Orange Money', promo_code?: string): Promise<BillingPayment> {
+  return request<BillingPayment>('/billing/payments', 'POST', { plan: 'Premium', payment_method, ...(promo_code ? { promo_code } : {}) });
 }
 
 export async function submitBillingPaymentReference(paymentId: number, external_reference: string): Promise<BillingPayment> {
   return request<BillingPayment>(`/billing/payments/${paymentId}/reference`, 'PATCH', { external_reference });
 }
 
+export async function cancelBillingPayment(paymentId: number): Promise<BillingPayment> {
+  return request<BillingPayment>(`/billing/payments/${paymentId}`, 'DELETE');
+}
+
 export async function listMyBillingPayments(): Promise<BillingPayment[]> {
   return request<BillingPayment[]>('/billing/payments/me', 'GET');
+}
+
+export async function createBillingRefundRequest(paymentId: number, reason: string): Promise<BillingRefundRequest> {
+  return request<BillingRefundRequest>(`/billing/payments/${paymentId}/refunds`, 'POST', { reason });
+}
+
+export async function listMyBillingRefundRequests(): Promise<BillingRefundRequest[]> {
+  return request<BillingRefundRequest[]>('/billing/refunds/me', 'GET');
 }
 
 export async function listAdminBillingPayments(status: string = 'Toutes'): Promise<BillingPayment[]> {
@@ -300,6 +349,35 @@ export async function listAdminBillingPayments(status: string = 'Toutes'): Promi
 
 export async function reviewBillingPayment(paymentId: number, status: 'Payé' | 'Rejeté'): Promise<BillingPayment> {
   return request<BillingPayment>(`/admin/billing/payments/${paymentId}`, 'PATCH', { status });
+}
+
+export async function listAdminPromoCodes(): Promise<BillingPromoCode[]> {
+  return request<BillingPromoCode[]>('/admin/promo-codes', 'GET');
+}
+
+export async function createAdminPromoCode(payload: {
+  code: string;
+  discount_type: 'percentage' | 'fixed';
+  discount_value: number;
+  expires_on?: string;
+  max_uses?: number;
+}): Promise<BillingPromoCode> {
+  return request<BillingPromoCode>('/admin/promo-codes', 'POST', payload);
+}
+
+export async function updateAdminPromoCodeStatus(promoId: number, active: boolean): Promise<BillingPromoCode> {
+  return request<BillingPromoCode>(`/admin/promo-codes/${promoId}`, 'PATCH', { active });
+}
+
+export async function listAdminBillingRefunds(status: string = 'En attente'): Promise<AdminBillingRefund[]> {
+  return request<AdminBillingRefund[]>(`/admin/billing/refunds?status=${encodeURIComponent(status)}`, 'GET');
+}
+
+export async function reviewBillingRefund(
+  refundId: number,
+  payload: { status: 'Remboursé' | 'Rejeté'; payout_reference?: string; reviewer_note?: string },
+): Promise<AdminBillingRefund> {
+  return request<AdminBillingRefund>(`/admin/billing/refunds/${refundId}`, 'PATCH', payload);
 }
 export async function changePassword(current_password: string, new_password: string): Promise<{ updated: boolean }> {
   return request<{ updated: boolean }>('/auth/password/change', 'POST', { current_password, new_password });
@@ -336,18 +414,63 @@ export interface NetworkPerson {
   city?: string;
 }
 
+export interface CandidateConnectionRequest {
+  request_id: number;
+  person: NetworkPerson;
+}
+
 export interface CandidateNetwork {
   connections: NetworkPerson[];
   suggestions: NetworkPerson[];
+  sent_requests: CandidateConnectionRequest[];
+  received_requests: CandidateConnectionRequest[];
   total_connections: number;
+}
+
+export interface FeedPost {
+  id: number;
+  author_user_id: number;
+  author_name: string;
+  author_role: 'candidate' | 'recruiter';
+  body: string;
+  created_at: string;
+  reaction_count: number;
+  comment_count: number;
+  reacted_by_me: boolean;
+}
+
+export interface FeedComment {
+  id: number;
+  post_id: number;
+  author_user_id: number;
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface FeedPage {
+  items: FeedPost[];
+  next_offset: number | null;
 }
 
 export async function getMyNetwork(): Promise<CandidateNetwork> {
   return request<CandidateNetwork>('/network/me', 'GET');
 }
 
-export async function connectCandidate(candidateId: number): Promise<{ connected: boolean }> {
-  return request<{ connected: boolean }>(`/network/${candidateId}`, 'POST');
+export async function connectCandidate(candidateId: number): Promise<{ status: 'pending' | 'connected' }> {
+  return request<{ status: 'pending' | 'connected' }>(`/network/${candidateId}`, 'POST');
+}
+
+export async function acceptConnectionRequest(requestId: number): Promise<{ connected: boolean }> {
+  return request<{ connected: boolean }>(`/network/requests/${requestId}/accept`, 'POST');
+}
+
+export async function declineConnectionRequest(requestId: number): Promise<{ declined: boolean }> {
+  return request<{ declined: boolean }>(`/network/requests/${requestId}/decline`, 'POST');
+}
+
+export async function cancelConnectionRequest(requestId: number): Promise<{ cancelled: boolean }> {
+  return request<{ cancelled: boolean }>(`/network/requests/${requestId}`, 'DELETE');
 }
 
 export async function disconnectCandidate(candidateId: number): Promise<{ connected: boolean }> {
@@ -428,6 +551,17 @@ export interface JobApplicationCandidate {
 
 export async function listJobApplications(jobOfferId: number): Promise<JobApplicationCandidate[]> {
   return request<JobApplicationCandidate[]>(`/applications/job/${jobOfferId}`, 'GET');
+}
+
+export interface RankedCandidate {
+  candidate_id: number;
+  full_name: string;
+  job_title?: string;
+  match_score: number;
+}
+
+export async function getRecommendedCandidates(jobOfferId: number): Promise<RankedCandidate[]> {
+  return request<RankedCandidate[]>(`/matching/recommendations/${jobOfferId}`, 'GET');
 }
 
 export interface ApplicationReview {
@@ -774,12 +908,52 @@ export async function listCandidateConversations(candidateProfileId: number): Pr
   return request<ConversationSummary[]>(`/messages/conversations/candidate/${candidateProfileId}`, 'GET');
 }
 
+export async function markConversationRead(conversationId: number): Promise<{ updated: number }> {
+  return request<{ updated: number }>(`/messages/${conversationId}/read`, 'POST');
+}
+
+export async function markAllConversationsRead(): Promise<{ updated: number }> {
+  return request<{ updated: number }>('/messages/conversations/read-all', 'POST');
+}
+
 export async function getConversationMessages(conversationId: number): Promise<MessageItem[]> {
   return request<MessageItem[]>(`/messages/${conversationId}`, 'GET');
 }
 
 export async function sendMessage(conversationId: number, payload: { sender_user_id: number; text: string }): Promise<MessageItem> {
   return request<MessageItem>(`/messages/${conversationId}`, 'POST', payload);
+}
+
+export async function getProfessionalFeed(offset = 0, limit = 20): Promise<FeedPage> {
+  return request<FeedPage>(`/feed?offset=${offset}&limit=${limit}`, 'GET');
+}
+
+export async function createFeedPost(body: string): Promise<FeedPost> {
+  return request<FeedPost>('/feed/posts', 'POST', { body });
+}
+
+export async function deleteFeedPost(postId: number): Promise<{ deleted: boolean }> {
+  return request<{ deleted: boolean }>(`/feed/posts/${postId}`, 'DELETE');
+}
+
+export async function reactToFeedPost(postId: number): Promise<{ liked: boolean }> {
+  return request<{ liked: boolean }>(`/feed/posts/${postId}/reactions/me`, 'PUT');
+}
+
+export async function removeFeedReaction(postId: number): Promise<{ liked: boolean }> {
+  return request<{ liked: boolean }>(`/feed/posts/${postId}/reactions/me`, 'DELETE');
+}
+
+export async function getFeedComments(postId: number): Promise<FeedComment[]> {
+  return request<FeedComment[]>(`/feed/posts/${postId}/comments`, 'GET');
+}
+
+export async function createFeedComment(postId: number, body: string): Promise<FeedComment> {
+  return request<FeedComment>(`/feed/posts/${postId}/comments`, 'POST', { body });
+}
+
+export async function deleteFeedComment(postId: number, commentId: number): Promise<{ deleted: boolean }> {
+  return request<{ deleted: boolean }>(`/feed/posts/${postId}/comments/${commentId}`, 'DELETE');
 }
 
 export interface CompanyReview {
@@ -879,6 +1053,27 @@ export async function createCareerExperience(payload: {
 export async function deleteCareerExperience(experienceId: number): Promise<{ deleted: boolean }> {
   return request<{ deleted: boolean }>('/career/me/' + experienceId, 'DELETE');
 }
+
+export interface CareerCoachMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export async function getCareerCoachReply(messages: CareerCoachMessage[]): Promise<{ reply: string }> {
+  return request<{ reply: string }>('/career/coach', 'POST', { messages });
+}
+
+export async function createCareerDraft(
+  template: 'motivation' | 'summary' | 'job',
+  details: string,
+): Promise<{ draft: string }> {
+  return request<{ draft: string }>('/career/writing', 'POST', { template, details });
+}
+
+export async function getInterviewPracticeReply(messages: CareerCoachMessage[]): Promise<{ reply: string }> {
+  return request<{ reply: string }>('/career/interview-practice', 'POST', { messages });
+}
+
 export interface InterviewReport {
   id: number;
   interview_id: number;

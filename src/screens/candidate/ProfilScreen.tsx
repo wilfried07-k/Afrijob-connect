@@ -78,15 +78,19 @@ export default function ProfilScreen() {
   const [applicationCount, setApplicationCount] = useState(0);
   const [favoriteCount, setFavoriteCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [statsError, setStatsError] = useState('');
   useFocusEffect(useCallback(() => {
     let active = true;
     const load = async () => {
-      if (!candidateId) { setLoading(false); return; }
+      if (!candidateId) { setStatsError('Profil candidat introuvable.'); setLoading(false); return; }
       setLoading(true);
+      setStatsError('');
       try {
         const [applications, favorites] = await Promise.all([listCandidateApplications(candidateId), listFavorites(candidateId)]);
         if (active) { setApplicationCount(applications.length); setFavoriteCount(favorites.length); }
-      } catch { if (active) { setApplicationCount(0); setFavoriteCount(0); } }
+      } catch (error) {
+        if (active) setStatsError((error as Error).message || 'Impossible de charger les statistiques du profil.');
+      }
       finally { if (active) setLoading(false); }
     };
     void load();
@@ -150,9 +154,11 @@ export default function ProfilScreen() {
 
         {/* Stats */}
         <View className="mb-lg flex-row justify-between rounded-lg border border-outline-variant/30 bg-surface-container-lowest px-container-margin py-md shadow-sm">
-          {stats.map((stat) => (
+          {loading ? <ActivityIndicator color={colors.primary} /> : statsError ? (
+            <Text className="font-sans text-label-md text-error">{statsError}</Text>
+          ) : stats.map((stat) => (
             <View key={stat.label} className="items-center">
-              <Text className="font-sans-bold text-headline-md text-primary">{loading ? '…' : stat.value}</Text>
+              <Text className="font-sans-bold text-headline-md text-primary">{stat.value}</Text>
               <Text className="font-sans text-label-md text-on-surface-variant">{stat.label}</Text>
             </View>
           ))}

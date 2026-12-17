@@ -8,9 +8,8 @@ import Screen from '../../components/ui/Screen';
 import { colors } from '../../theme';
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'TableauDeBordConformite'>;
-const QUICK_LINKS: { icon: keyof typeof MaterialIcons.glyphMap; label: string; screen: 'DashboardPaiements' | 'GestionRemboursements' | 'JournalAudit' }[] = [
+const QUICK_LINKS: { icon: keyof typeof MaterialIcons.glyphMap; label: string; screen: 'DashboardPaiements' | 'JournalAudit' }[] = [
   { icon: 'payments', label: 'Paiements', screen: 'DashboardPaiements' },
-  { icon: 'assignment-return', label: 'Remboursements', screen: 'GestionRemboursements' },
   { icon: 'history-edu', label: "Journal d'audit", screen: 'JournalAudit' },
 ];
 export default function TableauDeBordConformiteScreen({ navigation }: Props) {

@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
-import { View, Text, Pressable, FlatList } from 'react-native';
+import { ActivityIndicator, View, Text, Pressable, FlatList } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CandidateStackParamList } from '../../navigation/types';
@@ -33,6 +33,7 @@ export default function SuiviCandidaturesScreen({ navigation }: Props) {
   const [filter, setFilter] = useState<'Toutes' | Status>('Toutes');
   const [applications, setApplications] = useState<ApplicationDetail[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const normalizeStatus = (status: string): Status => {
     if (status === 'Entretien') return 'interview';
@@ -64,10 +65,11 @@ export default function SuiviCandidaturesScreen({ navigation }: Props) {
           setApplications(res);
         } else {
           setApplications([]);
+          setError('Profil candidat introuvable.');
         }
       } catch (err) {
-        console.error('Erreur chargement candidatures', err);
         setApplications([]);
+        setError((err as Error).message || 'Impossible de charger les candidatures.');
       } finally {
         setLoading(false);
       }
@@ -88,7 +90,9 @@ export default function SuiviCandidaturesScreen({ navigation }: Props) {
         data={filteredApplications}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={{ padding: 20, gap: 12 }}
-        ListHeaderComponent={
+        ListHeaderComponent={error ? (
+          <Text className="mb-md font-sans text-body-md text-error">{error}</Text>
+        ) : (
           <View className="mb-md gap-lg">
             {/* Stats */}
             <View className="flex-row flex-wrap gap-2">
@@ -126,7 +130,7 @@ export default function SuiviCandidaturesScreen({ navigation }: Props) {
               })}
             </View>
           </View>
-        }
+        )}
         renderItem={({ item }) => {
           const statusKey = normalizeStatus(item.status);
           const style = STATUS_STYLE[statusKey];
@@ -182,7 +186,9 @@ export default function SuiviCandidaturesScreen({ navigation }: Props) {
           );
         }}
         ListEmptyComponent={
-          <View className="items-center gap-md py-xl">
+          loading ? <ActivityIndicator className="mt-12" color={colors.primary} /> : error ? (
+            <Text className="py-8 text-center font-sans text-body-md text-error">{error}</Text>
+          ) : <View className="items-center gap-md py-xl">
             <MaterialIcons name="description" size={48} color={colors.outline} />
             <Text className="font-sans text-body-md text-on-surface-variant">Aucune candidature ici</Text>
           </View>

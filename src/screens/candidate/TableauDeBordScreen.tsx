@@ -36,8 +36,14 @@ export default function TableauDeBordScreen() {
   const { t, language } = useLanguage();
   const [jobs, setJobs] = useState<JobOffer[]>([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
+  const [jobsError, setJobsError] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
 
   const greetingName = authState.profile?.full_name?.split(' ')[0] ?? 'Candidat';
+  const locationName = authState.profile?.city ?? 'Cameroun';
+  const verifiedCompaniesCount = new Set(
+    jobs.filter((job) => job.company_kyc_verified).map((job) => job.company_id),
+  ).size;
 
   const recommendedJobs = [...jobs]
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -47,14 +53,24 @@ export default function TableauDeBordScreen() {
     .slice(2, 6);
 
   const fetchJobs = async () => {
+    setLoadingJobs(true);
+    setJobsError('');
     try {
       const result = await getJobs();
       setJobs(result);
     } catch (error) {
-      console.error('Erreur chargement offres', error);
+      setJobsError((error as Error).message || 'Impossible de charger les offres.');
     } finally {
       setLoadingJobs(false);
     }
+  };
+
+  const handleSearch = () => {
+    const keyword = searchTerm.trim();
+    navigation.navigate('CandidateTabs', {
+      screen: 'RechercheAvancee',
+      params: keyword ? { keyword } : { showAll: true },
+    });
   };
 
   useEffect(() => {
@@ -75,29 +91,43 @@ export default function TableauDeBordScreen() {
                   <Text className="font-sans-bold text-headline-md text-primary">{greetingName}</Text>
             </View>
           </View>
-          <Pressable
-            onPress={() => navigation.navigate('Notifications')}
-            className="h-10 w-10 items-center justify-center rounded-full bg-surface-container"
-          >
-            <MaterialIcons name="notifications" size={20} color={colors.primary} />
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            <Pressable
+              onPress={() => navigation.navigate('FilActualite')}
+              accessibilityLabel="Ouvrir le fil professionnel"
+              className="h-10 w-10 items-center justify-center rounded-full bg-surface-container"
+            >
+              <MaterialIcons name="dynamic-feed" size={20} color={colors.primary} />
+            </Pressable>
+            <Pressable
+              onPress={() => navigation.navigate('Notifications')}
+              accessibilityLabel="Ouvrir les notifications"
+              className="h-10 w-10 items-center justify-center rounded-full bg-surface-container"
+            >
+              <MaterialIcons name="notifications" size={20} color={colors.primary} />
+            </Pressable>
+          </View>
         </View>
 
         {/* Search */}
         <View className="px-container-margin pb-lg">
           <View className="mb-md flex-row items-center gap-2">
             <MaterialIcons name="location-on" size={16} color={colors.primary} />
-            <Text className="font-sans-semibold text-label-lg text-primary">Douala, Cameroun</Text>
+            <Text className="font-sans-semibold text-label-lg text-primary">{locationName}</Text>
             <MaterialIcons name="expand-more" size={16} color={colors.primary} />
           </View>
           <View className="flex-row items-center rounded-lg bg-surface-container-low px-md">
             <MaterialIcons name="search" size={20} color={colors.outline} />
             <TextInput
+              value={searchTerm}
+              onChangeText={setSearchTerm}
+              onSubmitEditing={handleSearch}
+              returnKeyType="search"
               placeholder={t('Recherche intelligente (ex: Développeur, Comptable)')}
               placeholderTextColor={colors.outline}
               className="ml-2 flex-1 py-4 font-sans text-body-md text-on-surface"
             />
-            <Pressable className="h-10 w-10 items-center justify-center rounded-md bg-primary">
+            <Pressable onPress={handleSearch} accessibilityLabel="Rechercher des offres" className="h-10 w-10 items-center justify-center rounded-md bg-primary">
               <MaterialIcons name="tune" size={18} color="#ffffff" />
             </Pressable>
           </View>
@@ -132,6 +162,13 @@ export default function TableauDeBordScreen() {
             {loadingJobs ? (
               <View className="items-center justify-center py-8">
                 <ActivityIndicator size="large" color={colors.primary} />
+              </View>
+            ) : jobsError ? (
+              <View className="w-72 items-center gap-3 rounded-lg bg-surface-container-low p-md">
+                <Text className="text-center font-sans text-body-md text-error">{jobsError}</Text>
+                <Pressable onPress={() => void fetchJobs()} className="rounded-full bg-primary px-md py-2">
+                  <Text className="font-sans-semibold text-label-md text-on-primary">Réessayer</Text>
+                </Pressable>
               </View>
             ) : (
               recommendedJobs.map((job) => (
@@ -181,18 +218,13 @@ export default function TableauDeBordScreen() {
               <Text className="mb-1 font-sans-semibold text-label-lg uppercase tracking-wider text-on-surface-variant">
                 {t('Entreprises vérifiées')}
               </Text>
-              <View className="flex-row">
-                {[1, 2, 3].map((i) => (
-                  <View
-                    key={i}
-                    className="-ml-2 h-10 w-10 items-center justify-center rounded-full border-2 border-surface-container-high bg-white first:ml-0"
-                  >
-                    <MaterialIcons name="apartment" size={16} color={colors.onSurfaceVariant} />
-                  </View>
-                ))}
-                <View className="-ml-2 h-10 w-10 items-center justify-center rounded-full border-2 border-surface-container-high bg-primary">
-                  <Text className="font-sans-bold text-[10px] text-white">+40</Text>
+              <View className="flex-row items-center gap-2">
+                <View className="h-10 min-w-10 items-center justify-center rounded-full bg-white px-2">
+                  <Text className="font-sans-bold text-label-md text-primary">{verifiedCompaniesCount}</Text>
                 </View>
+                <Text className="font-sans text-label-md text-on-surface-variant">
+                  {verifiedCompaniesCount === 1 ? 'entreprise vérifiée' : 'entreprises vérifiées'}
+                </Text>
               </View>
             </View>
             <Pressable onPress={() => navigation.navigate('CandidateTabs', { screen: 'RechercheAvancee', params: { verifiedOnly: true, showAll: true } })} className="rounded-md bg-white px-4 py-2 shadow-sm">

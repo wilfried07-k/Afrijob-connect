@@ -3,7 +3,7 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-nati
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { useAuth } from '../../lib/auth';
-import { listCompanyJobs, listCompanyInterviews, type JobOffer } from '../../lib/api';
+import { listCompanyJobs, listCompanyInterviews, listJobApplications, type JobOffer } from '../../lib/api';
 
 type Props = { navigation: { goBack: () => void; navigate: (screen: string) => void } };
 
@@ -14,25 +14,27 @@ export default function AnalytiqueRecruteurScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [jobs, setJobs] = useState<JobOffer[]>([]);
   const [interviewsCount, setInterviewsCount] = useState(0);
+  const [applicationCounts, setApplicationCounts] = useState<Record<number, number>>({});
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
     const fetchAnalytics = async () => {
       if (!companyId) {
+        setLoadError('Le profil de votre entreprise est introuvable.');
         setLoading(false);
         return;
       }
       try {
-        const [jobsList, interviews] = await Promise.all([
-          listCompanyJobs(companyId),
-          listCompanyInterviews(companyId).catch(() => []),
-        ]);
+        const [jobsList, interviews] = await Promise.all([listCompanyJobs(companyId), listCompanyInterviews(companyId)]);
+        const applicationGroups = await Promise.all(jobsList.map((job) => listJobApplications(job.id)));
         if (active) {
           setJobs(jobsList);
-          setInterviewsCount(interviews.length);
+          setInterviewsCount(interviews.filter((interview) => !interview.status.toLowerCase().includes('annul')).length);
+          setApplicationCounts(Object.fromEntries(jobsList.map((job, index) => [job.id, applicationGroups[index].length])));
         }
-      } catch {
-        // fallback
+      } catch (error) {
+        if (active) setLoadError((error as Error).message || 'Impossible de charger les statistiques.');
       } finally {
         if (active) setLoading(false);
       }
@@ -45,13 +47,11 @@ export default function AnalytiqueRecruteurScreen({ navigation }: Props) {
   }, [companyId]);
 
   const totalJobs = jobs.length;
-  const estimatedViews = totalJobs * 120;
-  const estimatedApps = Math.round(totalJobs * 8.5);
+  const applicationCount = Object.values(applicationCounts).reduce((total, count) => total + count, 0);
 
   const funnel = [
-    { label: 'Offres publiées', value: totalJobs, color: colors.primary },
-    { label: 'Vues estimées', value: estimatedViews, color: colors.secondary },
-    { label: 'Candidatures reçues', value: estimatedApps, color: colors.tertiary },
+    { label: 'Offres enregistrées', value: totalJobs, color: colors.primary },
+    { label: 'Candidatures reçues', value: applicationCount, color: colors.secondary },
     { label: 'Entretiens planifiés', value: interviewsCount, color: colors.primaryContainer },
   ];
   const maxFunnel = Math.max(...funnel.map((f) => f.value), 1);
@@ -69,9 +69,12 @@ export default function AnalytiqueRecruteurScreen({ navigation }: Props) {
         <View className="flex-1 items-center justify-center py-20">
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
+      ) : loadError ? (
+        <View className="m-5 rounded-xl border border-error/30 bg-error-container/10 p-lg">
+          <Text className="font-sans text-body-md text-error">{loadError}</Text>
+        </View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: 32 }}>
-          {/* Funnel */}
           <View className="gap-md rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-lg shadow-sm">
             <Text className="font-sans-semibold text-title-lg text-on-surface">Activité globale de recrutement</Text>
             <View className="gap-md">
@@ -95,11 +98,10 @@ export default function AnalytiqueRecruteurScreen({ navigation }: Props) {
             </View>
           </View>
 
-          {/* Key conversion cards */}
           <View className="flex-row gap-md">
             <View className="flex-1 gap-1 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-md shadow-sm">
               <MaterialIcons name="work" size={20} color={colors.primary} />
-              <Text className="font-sans text-label-md text-on-surface-variant">Offres actives</Text>
+              <Text className="font-sans text-label-md text-on-surface-variant">Offres enregistrées</Text>
               <Text className="font-sans-bold text-headline-md text-primary">{totalJobs}</Text>
             </View>
             <View className="flex-1 gap-1 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-md shadow-sm">
@@ -109,7 +111,6 @@ export default function AnalytiqueRecruteurScreen({ navigation }: Props) {
             </View>
           </View>
 
-          {/* Real jobs performance */}
           <View className="gap-md">
             <Text className="font-sans-semibold text-title-lg text-on-surface">Détail de vos offres</Text>
             {jobs.length > 0 ? (
@@ -123,6 +124,12 @@ export default function AnalytiqueRecruteurScreen({ navigation }: Props) {
                       </Text>
                     </View>
                     <View className="flex-row gap-lg">
+                      <View className="flex-row items-center gap-1">
+                        <MaterialIcons name="description" size={16} color={colors.onSurfaceVariant} />
+                        <Text className="font-sans text-label-md text-on-surface-variant">
+                          {applicationCounts[job.id] ?? 0} candidature{applicationCounts[job.id] === 1 ? '' : 's'}
+                        </Text>
+                      </View>
                       <View className="flex-row items-center gap-1">
                         <MaterialIcons name="location-on" size={16} color={colors.onSurfaceVariant} />
                         <Text className="font-sans text-label-md text-on-surface-variant">{job.city || 'Cameroun'}</Text>
@@ -144,7 +151,7 @@ export default function AnalytiqueRecruteurScreen({ navigation }: Props) {
                   Aucune offre publiée pour le moment
                 </Text>
                 <Text className="text-center font-sans text-body-md text-on-surface-variant">
-                  Publiez votre première offre d'emploi pour visualiser les statistiques de candidatures et de vues.
+                  Publiez votre première offre d'emploi pour suivre les candidatures et entretiens.
                 </Text>
                 <Pressable
                   onPress={() => navigation.navigate('PublierOffre')}

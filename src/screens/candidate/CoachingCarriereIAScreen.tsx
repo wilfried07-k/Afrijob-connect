@@ -1,12 +1,11 @@
-import { useState, useMemo } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme';
-import { useAuth } from '../../lib/auth';
+import { getCareerCoachReply, type CareerCoachMessage } from '../../lib/api';
 
 type Props = { navigation: { goBack: () => void } };
-
-type Message = { id: string; from: 'ai' | 'user'; text: string };
+type Message = { id: string; from: 'guide' | 'user'; text: string };
 
 const SUGGESTIONS = [
   'Comment améliorer mon CV ?',
@@ -16,53 +15,39 @@ const SUGGESTIONS = [
 ];
 
 export default function CoachingCarriereIAScreen({ navigation }: Props) {
-  const { authState } = useAuth();
-  const profile = authState.profile;
-  const firstName = useMemo(() => {
-    return profile?.full_name ? profile.full_name.trim().split(' ')[0] : 'Candidat';
-  }, [profile?.full_name]);
-
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      from: 'ai',
-      text: `Bonjour ${firstName} ! Je suis votre coach carrière IA. ${
-        profile?.job_title ? `Je vois que vous évoluez dans le domaine "${profile.job_title}". ` : ''
-      }Comment puis-je vous aider aujourd'hui ?`,
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const send = (text: string) => {
-    if (!text.trim()) return;
-    const userMsg: Message = { id: Date.now().toString(), from: 'user', text };
-    setMessages((m) => [...m, userMsg]);
+  const send = async (text: string) => {
+    const question = text.trim();
+    if (!question || loading) return;
+
     setInput('');
+    setError('');
+    setLoading(true);
+    const conversation: CareerCoachMessage[] = [
+      ...messages.slice(-6).map((message) => ({
+        role: message.from === 'user' ? 'user' as const : 'assistant' as const,
+        content: message.text,
+      })),
+      { role: 'user', content: question },
+    ];
 
-    setTimeout(() => {
-      let reply = "Excellente question ! Concentrez-vous sur des réalisations concrètes et quantifiables pour marquer des points auprès des recruteurs camerounais.";
-      const lower = text.toLowerCase();
-      if (lower.includes('cv')) {
-        reply = `Pour optimiser votre CV ${profile?.job_title ? `en ${profile.job_title}` : ''}, assurez-vous d'indiquer des résultats chiffrés, d'adapter vos mots-clés selon l'offre et de mettre en valeur vos compétences certifiées.`;
-      } else if (lower.includes('salaire')) {
-        reply = "Pour négocier votre rémunération, renseignez-vous sur les grilles salariales du marché local (ex: Douala/Yaoundé). Exprimez vos prétentions sous forme de fourchette nette et valorisez votre impact direct sur les projets.";
-      } else if (lower.includes('entretien')) {
-        reply = "Préparez votre pitch en 2 minutes (parcours, réussites majeures, motivation pour l'entreprise). Renseignez-vous à fond sur l'entreprise et préparez 2 à 3 questions pertinentes pour le recruteur.";
-      } else if (lower.includes('compétence')) {
-        reply = profile?.skills
-          ? `Vos compétences actuelles (${profile.skills}) sont un bon socle. Complétez-les avec des certifications reconnues et des projets pratiques visibles dans votre portfolio.`
-          : "Identifiez les compétences les plus demandées sur les offres d'emploi actuelles sur EmploiCamer et passez les tests de compétences disponibles sur l'application.";
-      }
-
-      setMessages((m) => [
-        ...m,
-        {
-          id: (Date.now() + 1).toString(),
-          from: 'ai',
-          text: reply,
-        },
+    try {
+      const { reply } = await getCareerCoachReply(conversation);
+      setMessages((current) => [
+        ...current,
+        { id: `${Date.now()}-user`, from: 'user', text: question },
+        { id: `${Date.now()}-guide`, from: 'guide', text: reply },
       ]);
-    }, 700);
+    } catch (requestError) {
+      setInput(question);
+      setError(requestError instanceof Error ? requestError.message : 'Le coach IA ne peut pas répondre pour le moment.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -72,26 +57,49 @@ export default function CoachingCarriereIAScreen({ navigation }: Props) {
           <MaterialIcons style={{ transform: [{ translateY: 4 }] }} name="arrow-back" size={24} color={colors.primary} />
         </Pressable>
         <View className="h-9 w-9 items-center justify-center rounded-full bg-primary-container">
-          <MaterialIcons name="smart-toy" size={18} color={colors.onPrimaryContainer} />
+          <MaterialIcons name="lightbulb-outline" size={18} color={colors.onPrimaryContainer} />
         </View>
-        <Text className="font-sans-bold text-headline-md text-primary">Coach Carrière IA</Text>
+        <Text className="font-sans-bold text-headline-md text-primary">Coach carrière IA</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
-        {messages.map((msg) => (
-          <View key={msg.id} className={`max-w-[85%] rounded-2xl p-md ${msg.from === 'ai' ? 'self-start bg-surface-container-lowest border border-outline-variant/20' : 'self-end bg-primary'}`}>
-            <Text className={`font-sans text-body-md ${msg.from === 'ai' ? 'text-on-surface' : 'text-on-primary'}`}>
-              {msg.text}
+        <Text className="rounded-lg bg-surface-container-low p-md font-sans text-body-sm text-on-surface-variant">
+          Le texte de tes questions et jusqu’à 6 messages précédents est envoyé à OpenAI pour générer les réponses. Aucun profil ni CV n’est joint. L’API peut conserver des journaux de sécurité jusqu’à 30 jours. Les fonctions IA partagent une limite de 20 réponses par jour. N’inclus pas d’informations sensibles.
+        </Text>
+        <View className="max-w-[85%] self-start rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-md">
+          <Text className="font-sans text-body-md text-on-surface">
+            Bonjour ! Je peux t’aider à clarifier ton objectif, préparer un entretien ou améliorer ta candidature. Mes conseils ne reposent pas sur des offres ni des données de marché en temps réel.
+          </Text>
+        </View>
+        {messages.map((message) => (
+          <View
+            key={message.id}
+            className={`max-w-[85%] rounded-2xl p-md ${message.from === 'guide' ? 'self-start border border-outline-variant/20 bg-surface-container-lowest' : 'self-end bg-primary'}`}
+          >
+            <Text className={`font-sans text-body-md ${message.from === 'guide' ? 'text-on-surface' : 'text-on-primary'}`}>
+              {message.text}
             </Text>
           </View>
         ))}
+        {loading ? (
+          <View className="max-w-[85%] flex-row items-center gap-2 self-start rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-md">
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text className="font-sans text-body-md text-on-surface-variant">Le coach prépare une réponse…</Text>
+          </View>
+        ) : null}
+        {error ? <Text accessibilityRole="alert" className="rounded-lg bg-error/10 p-md font-sans text-body-sm text-error">{error}</Text> : null}
       </ScrollView>
 
       <View className="gap-md px-container-margin py-md">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {SUGGESTIONS.map((s) => (
-            <Pressable key={s} onPress={() => send(s)} className="rounded-full border border-primary/30 bg-primary-container/10 px-md py-2">
-              <Text className="font-sans-medium text-label-md text-primary">{s}</Text>
+          {SUGGESTIONS.map((suggestion) => (
+            <Pressable
+              key={suggestion}
+              disabled={loading}
+              onPress={() => void send(suggestion)}
+              className="rounded-full border border-primary/30 bg-primary-container/10 px-md py-2"
+            >
+              <Text className="font-sans-medium text-label-md text-primary">{suggestion}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -99,13 +107,18 @@ export default function CoachingCarriereIAScreen({ navigation }: Props) {
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="Posez votre question..."
+            placeholder="Pose ta question..."
             placeholderTextColor={colors.outline}
+            editable={!loading}
             className="flex-1 font-sans text-body-md text-on-surface"
-            onSubmitEditing={() => send(input)}
+            onSubmitEditing={() => void send(input)}
           />
-          <Pressable onPress={() => send(input)} className="h-9 w-9 items-center justify-center rounded-full bg-primary">
-            <MaterialIcons name="send" size={16} color="#ffffff" />
+          <Pressable
+            disabled={!input.trim() || loading}
+            onPress={() => void send(input)}
+            className="h-9 w-9 items-center justify-center rounded-full bg-primary"
+          >
+            {loading ? <ActivityIndicator size="small" color="#ffffff" /> : <MaterialIcons name="send" size={16} color="#ffffff" />}
           </Pressable>
         </View>
       </View>

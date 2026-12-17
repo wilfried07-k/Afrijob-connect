@@ -32,13 +32,14 @@ export type CandidateTabParamList = {
 
 export type CandidateStackParamList = {
   CandidateTabs: NavigatorScreenParams<CandidateTabParamList> | undefined;
+  FilActualite: undefined;
   DetailOffre: { jobId?: number; title?: string; company?: string } | undefined;
   CandidatureRapide: { jobId?: number; title?: string; company?: string } | undefined;
   CandidatureEnvoyee: { company?: string } | undefined;
   SuiviCandidatures: undefined;
   CreationProfilCandidat: undefined;
   ProfilPublicCandidat: { candidateId?: number } | undefined;
-  CandidatureSpontanee: { company?: string } | undefined;
+  CandidatureSpontanee: { company?: string; companyId?: number } | undefined;
   ConfirmationEntretien: {
     company?: string;
     position?: string;
@@ -49,8 +50,8 @@ export type CandidateStackParamList = {
   } | undefined;
   CalendrierCandidat: undefined;
   CoffreFortDocuments: undefined;
-  PreparationEntretienVideo: { company?: string; position?: string } | undefined;
-  VideoconferenceEntretien: { name?: string; role?: string; asRecruiter?: boolean } | undefined;
+  PreparationEntretienVideo: { company?: string; position?: string; locationOrLink?: string } | undefined;
+  VideoconferenceEntretien: { name?: string; role?: string; asRecruiter?: boolean; locationOrLink?: string } | undefined;
   ParametresCompte: undefined;
   ParametresNotifications: undefined;
   Notifications: undefined;
@@ -89,13 +90,14 @@ export type RecruiterTabParamList = {
 
 export type RecruiterStackParamList = {
   RecruiterTabs: NavigatorScreenParams<RecruiterTabParamList> | undefined;
+  FilActualite: undefined;
   PublierOffre: undefined;
   DetailsCandidat: { applicationId?: number; candidateId?: number; name?: string; role?: string; matchScore?: number } | undefined;
   PlanifierEntretien: { applicationId?: number; candidateName?: string; role?: string } | undefined;
   ComparaisonCandidats: undefined;
   VerificationKycEntreprise: undefined;
   GestionEntretiensVideo: undefined;
-  VideoconferenceEntretien: { name?: string; role?: string; asRecruiter?: boolean } | undefined;
+  VideoconferenceEntretien: { name?: string; role?: string; asRecruiter?: boolean; locationOrLink?: string } | undefined;
   NotesEntretien: { interviewId?: number; candidateName?: string; role?: string } | undefined;
   RedactionRapportEntretien: { interviewId?: number; candidateName?: string; role?: string } | undefined;
   ValidationRapportRH: { interviewId?: number; candidateName?: string; role?: string } | undefined;
@@ -114,9 +116,9 @@ export type RecruiterStackParamList = {
   SupportPrioritaire: undefined;
   PageErreur: { type?: 'maintenance' | 'error' | 'offline' } | undefined;
   SelectionModePaiement: undefined;
-  ValidationPaiementUSSD: { paymentId: number; method: string; amount: number };
+  ValidationPaiementUSSD: { paymentId: number; method: string; amount: number; promoCode?: string; discountXaf?: number };
   PaiementReussi: { paymentId: number };
-  AnalytiqueOffre: { title?: string } | undefined;
+  AnalytiqueOffre: { jobOfferId: number; title?: string };
   DocumentsConformiteEntreprise: undefined;
   ProfilDirigeantEntreprise: undefined;
   CreationProfilEntreprise: undefined;
@@ -150,7 +152,7 @@ export type AdminStackParamList = {
   TableauDeBordConformite: undefined;
   DashboardMarketing: undefined;
   GestionContentieuxAvance: undefined;
-  DecisionArbitrageFinal: undefined;
+  DecisionArbitrageFinal: { reportId: number };
   GestionAccesRH: undefined;
   RapportSecuriteMensuel: undefined;
   GestionCampagnesSMSEmail: undefined;
@@ -163,7 +165,7 @@ export type AdminStackParamList = {
   DetailsMissionTerrain: undefined;
   ModerationOffresFrauduleuses: undefined;
   JournalAuditFinancier: undefined;
-  BannissementDefinitif: { name?: string } | undefined;
+  BannissementDefinitif: { userId: number; name?: string };
   FaqSecurite: undefined;
   GestionRemises: undefined;
   RapportMarketingTrimestriel: undefined;

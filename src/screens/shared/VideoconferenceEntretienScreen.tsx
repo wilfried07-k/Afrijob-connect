@@ -1,129 +1,81 @@
-import { useEffect, useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { useState } from 'react';
+import { Alert, Linking, Pressable, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { colors } from '../../theme';
 
 type Props = {
   navigation: { goBack: () => void };
-  route: { params?: { name?: string; role?: string; asRecruiter?: boolean } };
+  route: { params?: { name?: string; role?: string; asRecruiter?: boolean; locationOrLink?: string } };
 };
 
-/**
- * Écran d'appel vidéo générique, utilisé à la fois côté Candidat (rejoindre
- * un entretien) et côté Recruteur (mener un entretien). `asRecruiter`
- * détermine simplement le libellé affiché pour l'autre participant.
- */
 export default function VideoconferenceEntretienScreen({ navigation, route }: Props) {
-  const otherName = route.params?.name ?? 'Amandine N.';
-  const role = route.params?.role ?? 'Designer Senior UX/UI';
-  const asRecruiter = route.params?.asRecruiter ?? false;
+  const { name, role, locationOrLink } = route.params ?? {};
+  const [opening, setOpening] = useState(false);
+  const hasMeetingUrl = !!locationOrLink && /^https?:\/\//i.test(locationOrLink);
 
-  const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(true);
-  const [seconds, setSeconds] = useState(0);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  useEffect(() => {
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const mm = Math.floor(seconds / 60).toString().padStart(2, '0');
-  const ss = (seconds % 60).toString().padStart(2, '0');
+  const openMeeting = async () => {
+    if (!hasMeetingUrl || !locationOrLink || opening) return;
+    setOpening(true);
+    try {
+      await Linking.openURL(locationOrLink);
+    } catch {
+      Alert.alert('Lien indisponible', 'Impossible d’ouvrir le lien de visioconférence.');
+    } finally {
+      setOpening(false);
+    }
+  };
 
   return (
-    <View className="flex-1 bg-[#0a0a0c]">
-      {/* Main video area (placeholder for the other participant) */}
-      <View className="flex-1 items-center justify-center">
-        <View className="h-28 w-28 items-center justify-center rounded-full bg-white/10">
-          <Text className="font-sans-bold text-display-lg text-white">
-            {otherName.split(' ').map((n) => n[0]).join('')}
-          </Text>
-        </View>
+    <View className="flex-1 bg-background">
+      <View className="h-16 flex-row items-center gap-md px-container-margin">
+        <Pressable onPress={() => navigation.goBack()} accessibilityLabel="Retour" hitSlop={8}>
+          <MaterialIcons style={{ transform: [{ translateY: 4 }] }} name="arrow-back" size={24} color={colors.primary} />
+        </Pressable>
+        <Text className="font-sans-bold text-headline-md text-primary">Accès à l’entretien</Text>
       </View>
 
-      {/* Top header overlay */}
-      <View className="absolute left-0 right-0 top-0 flex-row items-center justify-between px-container-margin pt-14">
-        <View className="flex-row items-center gap-2 rounded-xl bg-black/40 px-md py-2">
-          <View className="h-2 w-2 rounded-full bg-error" />
-          <Text className="font-sans-semibold text-label-md text-white">
-            En direct • {mm}:{ss}
+      <View className="flex-1 justify-center gap-lg px-container-margin pb-10">
+        <View className="items-center gap-md rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-lg">
+          <View className="h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+            <MaterialIcons name="videocam-off" size={30} color={colors.primary} />
+          </View>
+          <Text className="text-center font-sans-bold text-headline-md text-on-surface">
+            La vidéo intégrée n’est pas activée
+          </Text>
+          <Text className="text-center font-sans text-body-md text-on-surface-variant">
+            AfriJob Connect ne transmet pas de vidéo ni d’audio. Rejoignez l’entretien avec le lien fourni par le recruteur.
           </Text>
         </View>
-        <View className="rounded-xl bg-black/40 px-md py-2">
-          <Text className="font-sans-semibold text-label-md text-white">
-            {asRecruiter ? otherName : role}
-          </Text>
+
+        <View className="gap-sm rounded-xl bg-surface-container-low p-md">
+          {!!name && <Text className="font-sans-semibold text-body-md text-on-surface">Participant : {name}</Text>}
+          {!!role && <Text className="font-sans text-body-md text-on-surface-variant">Poste : {role}</Text>}
+          {hasMeetingUrl ? (
+            <Text numberOfLines={2} className="font-sans text-label-md text-on-surface-variant">{locationOrLink}</Text>
+          ) : (
+            <Text className="font-sans text-body-md text-on-surface-variant">
+              Aucun lien de visioconférence n’est enregistré. Demandez-le au recruteur ou consultez les détails de l’entretien.
+            </Text>
+          )}
         </View>
-      </View>
 
-      {/* Self PIP */}
-      <View className="absolute bottom-40 right-container-margin h-32 w-24 items-center justify-center rounded-2xl border-2 border-white/30 bg-surface-container-high">
-        {camOn ? (
-          <MaterialIcons name="person" size={32} color="rgba(255,255,255,0.5)" />
-        ) : (
-          <MaterialIcons name="videocam-off" size={24} color="rgba(255,255,255,0.5)" />
-        )}
-        <Text className="absolute bottom-1 rounded bg-black/50 px-1 text-[9px] font-sans-bold text-white">
-          Vous
-        </Text>
-      </View>
+        {hasMeetingUrl ? (
+          <Pressable
+            disabled={opening}
+            onPress={() => void openMeeting()}
+            className="h-14 flex-row items-center justify-center gap-2 rounded-full bg-primary"
+          >
+            <MaterialIcons name="open-in-new" size={20} color="#ffffff" />
+            <Text className="font-sans-semibold text-title-md text-on-primary">
+              {opening ? 'Ouverture...' : 'Rejoindre le lien externe'}
+            </Text>
+          </Pressable>
+        ) : null}
 
-      {/* Notes/info drawer (recruiter only) */}
-      {drawerOpen && asRecruiter && (
-        <View className="absolute bottom-24 left-container-margin right-container-margin rounded-2xl bg-surface p-lg shadow-2xl">
-          <Text className="mb-2 font-sans-semibold text-title-lg text-on-surface">Poste concerné</Text>
-          <Text className="font-sans text-body-md text-on-surface-variant">{role}</Text>
-          <Text className="mt-md font-sans text-label-md text-outline">
-            Astuce : ouvrez l'écran "Notes d'entretien" pour prendre des notes structurées pendant l'appel.
-          </Text>
-        </View>
-      )}
-
-      {/* Bottom control bar */}
-      <View className="absolute bottom-10 left-0 right-0 flex-row items-center justify-center gap-md">
-        <ControlButton
-          active={!micOn}
-          icon={micOn ? 'mic' : 'mic-off'}
-          onPress={() => setMicOn((v) => !v)}
-        />
-        <ControlButton
-          active={!camOn}
-          icon={camOn ? 'videocam' : 'videocam-off'}
-          onPress={() => setCamOn((v) => !v)}
-        />
-        {asRecruiter && (
-          <ControlButton
-            active={drawerOpen}
-            icon="description"
-            onPress={() => setDrawerOpen((v) => !v)}
-          />
-        )}
-        <Pressable
-          onPress={() => navigation.goBack()}
-          className="h-14 w-14 items-center justify-center rounded-full bg-error shadow-lg"
-        >
-          <MaterialIcons name="call-end" size={26} color="#ffffff" />
+        <Pressable onPress={() => navigation.goBack()} className="h-12 items-center justify-center rounded-full border border-primary">
+          <Text className="font-sans-semibold text-label-lg text-primary">Retourner à l’entretien</Text>
         </Pressable>
       </View>
     </View>
-  );
-}
-
-function ControlButton({
-  icon,
-  active,
-  onPress,
-}: {
-  icon: keyof typeof MaterialIcons.glyphMap;
-  active?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      className={`h-14 w-14 items-center justify-center rounded-full ${active ? 'bg-error-container' : 'bg-white/15'}`}
-    >
-      <MaterialIcons name={icon} size={24} color={active ? '#B3261E' : '#ffffff'} />
-    </Pressable>
   );
 }

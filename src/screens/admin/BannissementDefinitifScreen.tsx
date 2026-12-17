@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AdminStackParamList } from '../../navigation/types';
 import { colors } from '../../theme';
 import { banUser } from '../../lib/api';
 
-type Props = {
-  navigation: { goBack: () => void };
-  route?: { params?: { name?: string; userId?: number } };
-};
+type Props = NativeStackScreenProps<AdminStackParamList, 'BannissementDefinitif'>;
 
 export default function BannissementDefinitifScreen({ navigation, route }: Props) {
-  const name = route?.params?.name ?? 'Compte sélectionné';
-  const userId = route?.params?.userId;
+  const { name, userId } = route.params;
   const [confirmText, setConfirmText] = useState('');
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,12 +20,10 @@ export default function BannissementDefinitifScreen({ navigation, route }: Props
     if (!canConfirm || loading) return;
     setLoading(true);
     try {
-      if (userId) {
-        await banUser({ user_id: userId, reason: reason.trim(), definitive: true });
-      }
+      await banUser({ user_id: userId, reason: reason.trim(), definitive: true });
       Alert.alert(
         'Bannissement appliqué',
-        `Le compte de ${name} a été suspendu avec succès.`,
+        `Le compte de ${name || `#${userId}`} a été suspendu avec succès.`,
         [{ text: 'OK', onPress: () => navigation.goBack() }]
       );
     } catch (error) {
@@ -53,7 +49,7 @@ export default function BannissementDefinitifScreen({ navigation, route }: Props
             Cette action est irréversible
           </Text>
           <Text className="text-center font-sans text-body-md text-on-surface-variant">
-            {name} sera définitivement banni de la plateforme : suppression de l'accès, retrait des offres et blocage de toute réinscription.
+            {name || `Le compte #${userId}`} ne pourra plus se connecter. Les offres déjà publiées et la création d’autres comptes ne sont pas automatiquement traitées.
           </Text>
         </View>
 

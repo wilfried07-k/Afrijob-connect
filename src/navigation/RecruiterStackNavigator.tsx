@@ -43,6 +43,7 @@ import ExportationRapportScreen from '../screens/shared/ExportationRapportScreen
 import DeclarationEmbaucheScreen from '../screens/recruiter/DeclarationEmbaucheScreen';
 import PaiementCotisationsCNPSScreen from '../screens/recruiter/PaiementCotisationsCNPSScreen';
 import AttestationCNPSScreen from '../screens/recruiter/AttestationCNPSScreen';
+import FilActualiteScreen from '../screens/shared/FilActualiteScreen';
 
 const Stack = createNativeStackNavigator<RecruiterStackParamList>();
 
@@ -54,6 +55,7 @@ export default function RecruiterStackNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="RecruiterTabs" component={RecruiterTabNavigator} />
+      <Stack.Screen name="FilActualite" component={FilActualiteScreen} />
       <Stack.Screen name="PublierOffre" component={PublierOffreScreen} />
       <Stack.Screen name="DetailsCandidat" component={DetailsCandidatScreen} />
       <Stack.Screen name="PlanifierEntretien" component={PlanifierEntretienScreen} />
